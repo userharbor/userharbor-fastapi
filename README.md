@@ -203,8 +203,12 @@ UserHarbor exceptions are converted into structured HTTP errors:
 ```
 
 Authentication failures return `401`, authorization failures return `403`,
-unknown roles and permissions return `404`, validation errors return `400`, and
-username conflicts return `409`.
+unknown roles and permissions return `404`, and validation errors return `400`.
+
+Registration returns `409` with `username_already_exists` or
+`email_already_exists` when an identifier is already in use. The built-in
+password reset request and verification resend routes return the same response
+whether a message was sent or the account was ineligible.
 
 ---
 

@@ -66,7 +66,9 @@ def test_account_flow(client, store, email_sender) -> None:
         json={"email": VALID_EMAIL},
     )
     assert response.status_code == 200
-    assert response.json() == {"detail": "Verification email sent"}
+    assert response.json() == {
+        "detail": "If verification is needed, you will receive an email with instructions."
+    }
     assert len(email_sender.sent_verifications) == 1
 
     response = client.post(
@@ -74,7 +76,9 @@ def test_account_flow(client, store, email_sender) -> None:
         json={"email": VALID_EMAIL},
     )
     assert response.status_code == 200
-    assert response.json() == {"detail": "Password reset email sent"}
+    assert response.json() == {
+        "detail": "If an account exists for this email, you will receive reset instructions."
+    }
 
     reset_token = email_sender.sent_password_resets[-1].reset_token
     response = client.post(
@@ -124,6 +128,41 @@ def test_account_flow(client, store, email_sender) -> None:
     assert response.json() == {"detail": "Account deleted"}
     assert VALID_USERNAME not in store.users
     assert email_sender.sent_account_deleted[-1].email == VALID_EMAIL
+
+
+def test_email_requests_return_the_same_public_response(client, email_sender) -> None:
+    assert (
+        client.post(
+            "/auth/register",
+            json={
+                "username": VALID_USERNAME,
+                "email": VALID_EMAIL,
+                "password": VALID_PASSWORD,
+            },
+        ).status_code
+        == 201
+    )
+
+    resend_path = "/auth/resend-verification"
+    sent = client.post(resend_path, json={"email": VALID_EMAIL})
+    assert sent.status_code == 200
+    assert len(email_sender.sent_verifications) == 2
+
+    token = email_sender.sent_verifications[-1].verification_token
+    assert client.post("/auth/verify-email", json={"token": token}).status_code == 200
+
+    for email in (VALID_EMAIL, "unknown@example.com"):
+        response = client.post(resend_path, json={"email": email})
+        assert response.status_code == sent.status_code
+        assert response.json() == sent.json()
+    assert len(email_sender.sent_verifications) == 2
+
+    reset_path = "/auth/password-reset/request"
+    sent = client.post(reset_path, json={"email": VALID_EMAIL})
+    unknown = client.post(reset_path, json={"email": "unknown@example.com"})
+    assert sent.status_code == unknown.status_code == 200
+    assert sent.json() == unknown.json()
+    assert len(email_sender.sent_password_resets) == 1
 
 
 def test_logout_removes_only_current_session(client, email_sender) -> None:

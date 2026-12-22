@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from userharbor.exceptions import (
+    EmailAlreadyExistsError,
+    EmailAlreadyVerifiedError,
     InvalidCredentialsError,
     InvalidEmailError,
     InvalidPasswordResetTokenError,
@@ -10,10 +12,12 @@ from userharbor.exceptions import (
     InvalidUsernameError,
     InvalidVerificationTokenError,
     PermissionDeniedError,
+    UnknownEmailError,
     UnknownPermissionError,
     UnknownRoleError,
     UnverifiedUserError,
     UserHarborError,
+    UsernameAlreadyExistsError,
     WeakPasswordError,
 )
 
@@ -71,7 +75,19 @@ def test_endpoint_error_mapping(client, email_sender) -> None:
         },
     )
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "invalid_username"
+    assert response.json()["detail"]["code"] == "username_already_exists"
+
+    response = client.post(
+        "/auth/register",
+        json={
+            "username": "otheruser",
+            "email": VALID_EMAIL.upper(),
+            "password": VALID_PASSWORD,
+        },
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "email_already_exists"
+    assert len(email_sender.sent_verifications) == 1
 
     response = client.post("/auth/verify-email", json={"token": "wrong"})
     assert response.status_code == 400
@@ -126,7 +142,9 @@ def test_rbac_error_mapping(client, email_sender) -> None:
     )
     session_token = login_response.json()["access_token"]
 
-    response = client.get("/admin", headers={"Authorization": f"Bearer {session_token}"})
+    response = client.get(
+        "/admin", headers={"Authorization": f"Bearer {session_token}"}
+    )
     assert response.status_code == 404
     assert response.json()["detail"]["code"] == "unknown_role"
 
@@ -174,7 +192,11 @@ def test_error_helpers() -> None:
         (UnverifiedUserError("unverified"), 403, "unverified_user"),
         (UnknownPermissionError("unknown"), 404, "unknown_permission"),
         (UnknownRoleError("unknown"), 404, "unknown_role"),
-        (InvalidUsernameError("Username already exists"), 409, "invalid_username"),
+        (InvalidUsernameError("Invalid username"), 400, "invalid_username"),
+        (UsernameAlreadyExistsError("duplicate"), 409, "username_already_exists"),
+        (EmailAlreadyExistsError("duplicate"), 409, "email_already_exists"),
+        (UnknownEmailError("unknown"), 404, "unknown_email"),
+        (EmailAlreadyVerifiedError("verified"), 409, "email_already_verified"),
         (InvalidPasswordResetTokenError("bad"), 400, "invalid_password_reset_token"),
         (InvalidPermissionError("bad"), 400, "invalid_permission"),
         (InvalidRoleError("bad"), 400, "invalid_role"),

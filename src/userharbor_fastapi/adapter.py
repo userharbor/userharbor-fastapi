@@ -5,7 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.status import HTTP_201_CREATED, HTTP_401_UNAUTHORIZED
 from userharbor import UserHarbor
-from userharbor.exceptions import UserHarborError
+from userharbor.exceptions import (
+    EmailAlreadyVerifiedError,
+    UnknownEmailError,
+    UserHarborError,
+)
 from userharbor.interfaces import UserT
 
 from .errors import error_payload, get_status_code, register_exception_handlers
@@ -184,9 +188,13 @@ class UserHarborFastAPI(Generic[UserT]):
     ) -> MessageResponse:
         try:
             self.harbor.resend_verification(request.email)
+        except (UnknownEmailError, EmailAlreadyVerifiedError):
+            pass
         except UserHarborError as error:
             raise _as_http_exception(error) from error
-        return MessageResponse(detail="Verification email sent")
+        return MessageResponse(
+            detail="If verification is needed, you will receive an email with instructions."
+        )
 
     def login(self, request: LoginRequest) -> TokenResponse:
         try:
@@ -212,14 +220,16 @@ class UserHarborFastAPI(Generic[UserT]):
     def me(self, user: UserT) -> Any:
         return self.user_serializer(user)
 
-    def request_password_reset(
-        self, request: PasswordResetRequest
-    ) -> MessageResponse:
+    def request_password_reset(self, request: PasswordResetRequest) -> MessageResponse:
         try:
             self.harbor.send_password_reset(request.email)
+        except UnknownEmailError:
+            pass
         except UserHarborError as error:
             raise _as_http_exception(error) from error
-        return MessageResponse(detail="Password reset email sent")
+        return MessageResponse(
+            detail="If an account exists for this email, you will receive reset instructions."
+        )
 
     def confirm_password_reset(
         self, request: PasswordResetConfirmRequest

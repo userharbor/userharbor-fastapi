@@ -8,6 +8,8 @@ from starlette.status import (
     HTTP_409_CONFLICT,
 )
 from userharbor.exceptions import (
+    EmailAlreadyExistsError,
+    EmailAlreadyVerifiedError,
     InvalidCredentialsError,
     InvalidEmailError,
     InvalidPasswordResetTokenError,
@@ -17,10 +19,12 @@ from userharbor.exceptions import (
     InvalidUsernameError,
     InvalidVerificationTokenError,
     PermissionDeniedError,
+    UnknownEmailError,
     UnknownPermissionError,
     UnknownRoleError,
     UnverifiedUserError,
     UserHarborError,
+    UsernameAlreadyExistsError,
     WeakPasswordError,
 )
 
@@ -28,6 +32,8 @@ ErrorPayload = dict[str, str]
 
 
 ERROR_CODES: dict[type[UserHarborError], str] = {
+    EmailAlreadyExistsError: "email_already_exists",
+    EmailAlreadyVerifiedError: "email_already_verified",
     InvalidCredentialsError: "invalid_credentials",
     InvalidEmailError: "invalid_email",
     InvalidPasswordResetTokenError: "invalid_password_reset_token",
@@ -37,9 +43,11 @@ ERROR_CODES: dict[type[UserHarborError], str] = {
     InvalidUsernameError: "invalid_username",
     InvalidVerificationTokenError: "invalid_verification_token",
     PermissionDeniedError: "permission_denied",
+    UnknownEmailError: "unknown_email",
     UnknownPermissionError: "unknown_permission",
     UnknownRoleError: "unknown_role",
     UnverifiedUserError: "unverified_user",
+    UsernameAlreadyExistsError: "username_already_exists",
     WeakPasswordError: "weak_password",
 }
 
@@ -49,9 +57,16 @@ def get_status_code(error: UserHarborError) -> int:
         return HTTP_401_UNAUTHORIZED
     if isinstance(error, (PermissionDeniedError, UnverifiedUserError)):
         return HTTP_403_FORBIDDEN
-    if isinstance(error, (UnknownPermissionError, UnknownRoleError)):
+    if isinstance(error, (UnknownEmailError, UnknownPermissionError, UnknownRoleError)):
         return HTTP_404_NOT_FOUND
-    if isinstance(error, InvalidUsernameError) and "already exists" in str(error):
+    if isinstance(
+        error,
+        (
+            EmailAlreadyExistsError,
+            EmailAlreadyVerifiedError,
+            UsernameAlreadyExistsError,
+        ),
+    ):
         return HTTP_409_CONFLICT
     return HTTP_400_BAD_REQUEST
 
@@ -84,4 +99,3 @@ def register_exception_handlers(app: FastAPI) -> None:
         UserHarborError,
         userharbor_exception_handler,  # type: ignore[arg-type]
     )
-

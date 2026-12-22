@@ -1,23 +1,12 @@
 [project]
 name = "userharbor-fastapi"
-version = "0.1.0"
+version = "0.2.0"
 description = "FastAPI integration for UserHarbor, a framework agnostic user management system for Python applications."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{ name = "SpaceShaman", email = "spaceshaman@tuta.io" }]
-keywords = [
-  "auth",
-  "authentication",
-  "authorization",
-  "login",
-  "registration",
-  "security",
-  "sessions",
-  "signup",
-  "user-management",
-  "users"
-]
+keywords = ["auth", "authentication", "authorization", "login", "registration", "security", "sessions", "signup", "user-management", "users"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
@@ -29,7 +18,7 @@ classifiers = [
 ]
 dependencies = [
   "fastapi>=0.138.2",
-  "userharbor>=0.6.0",
+  "userharbor>=0.11.1",
 ]
 
 [project.urls]
